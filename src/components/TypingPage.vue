@@ -63,6 +63,7 @@ function handleGhostCompositionEnd(e: CompositionEvent) {
     if (ghostRef.value) ghostRef.value.value = ''
     lastGhostValue = ''
   }
+  nextTick(focusGhost)
   if (isComplete.value) setTimeout(submit, 150)
 }
 
@@ -74,7 +75,7 @@ function handleGhostInput() {
   if (!ta || inputText.value.length >= totalCount.value) return
 
   const raw = ta.value
-  if (!raw) return
+  if (!raw) { nextTick(focusGhost); return }
 
   // 只取增量（本轮新输入的字符，去重）
   const delta = raw.slice(lastGhostValue.length)
@@ -85,6 +86,7 @@ function handleGhostInput() {
     inputText.value += ch
   }
 
+  nextTick(focusGhost)
   if (isComplete.value) setTimeout(submit, 150)
 }
 
@@ -100,6 +102,7 @@ function handleGhostKeydown(e: KeyboardEvent) {
       lastGhostValue = ''
     }
   }
+  nextTick(focusGhost)
 }
 
 // ---- 点击页面任意位置自动聚焦幽灵框 ----
@@ -160,7 +163,6 @@ onUnmounted(() => {
       @copy.prevent
       @cut.prevent
       @contextmenu.prevent
-      @blur="focusGhost"
     ></textarea>
 
     <div class="text-section" @click.stop>
