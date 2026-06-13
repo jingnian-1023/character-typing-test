@@ -12,19 +12,46 @@
 import type { CharState, TestResult } from '../types'
 
 /**
+ * 在用户输入中自动插入换行符，使其与原文对齐。
+ * 原文 "张三\n622\n..."
+ * 输入 "张三"   → "张三"           (还没到第一个\n)
+ * 输入 "张三6"  → "张三\n6"        (自动补入\n)
+ * 输入 "张三622"→ "张三\n622"
+ */
+function alignInput(original: string, input: string): string {
+  const origChars = [...original]
+  const inputChars = [...input]
+  const result: string[] = []
+  let inputIdx = 0
+
+  for (const orig of origChars) {
+    if (orig === '\n') {
+      result.push('\n')
+    } else if (inputIdx < inputChars.length) {
+      result.push(inputChars[inputIdx])
+      inputIdx++
+    } else {
+      break  // 用户还没打到这里
+    }
+  }
+  // 用户多打的部分（超过原文长度）
+  for (let i = inputIdx; i < inputChars.length; i++) {
+    result.push(inputChars[i])
+  }
+  return result.join('')
+}
+
+/**
  * 逐字符比对，应用整串惩罚规则。
  * 返回 CharState 数组（含 status 和录入值）。
- *
- * 修复 2026-06-13：原实现用 splitSegments 切段后丢失换行符，
- * 导致 origPos 索引与 origChars 错位，每过一段偏移+1。
- * 现在改为直接遍历 origChars，以换行位置为段边界。
  */
 export function compareChars(
   original: string,
   input: string
 ): CharState[] {
+  const normalized = alignInput(original, input)
   const origChars = [...original]   // 正确处理中文等多字节字符
-  const inputChars = [...input]
+  const inputChars = [...normalized]
   const result: CharState[] = []
 
   // ===== 阶段1：逐字符比对 =====
