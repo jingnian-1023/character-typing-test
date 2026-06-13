@@ -45,15 +45,15 @@ const cursorGlobalIndex = computed(() => {
 <template>
   <div class="text-display">
     <div
-      v-for="line in lines"
-      :key="line.index"
+      v-for="(line, li) in lines"
+      :key="li"
       class="text-line"
     >
       <span
         v-for="(c, j) in line.chars"
         :key="j"
         class="char"
-        :class="[c.status, { cursor: (c as any)._globalIndex === cursorGlobalIndex }]"
+        :class="[c.status, { cursor: c.globalIndex === cursorGlobalIndex }]"
       >{{ c.char }}</span>
     </div>
   </div>
