@@ -61,28 +61,22 @@ const cursorGlobalIndex = computed(() => {
 
 <style scoped>
 .text-display {
-  background: #fafbfc;
-  border: 2px solid #d0d7de;
-  border-radius: 10px;
-  padding: 24px 28px;
-  font-size: 28px;
+  background: transparent;
+  padding: 12px 0;
+  font-size: 30px;
   font-family: "Courier New", "SimSun", "Microsoft YaHei", monospace;
-  line-height: 2.2;
-  letter-spacing: 2px;
+  line-height: 2.0;
+  letter-spacing: 3px;
   min-height: 200px;
   height: 100%;
 }
-.text-line {
-  min-height: 1.5em;
-}
-.char {
-  transition: color 0.1s, background 0.1s;
-}
-.char.correct { color: #111; }
-.char.wrong { color: var(--danger); background: #ffebee; border-radius: 3px; }
-.char.pending { color: #999; }
+.text-line { min-height: 2em; }
+.char { transition: color 0.08s; }
+.char.correct { color: #e8e8e8; }
+.char.wrong { color: #ff4444; text-decoration: underline; text-underline-offset: 5px; }
+.char.pending { color: #555; }
 .char.cursor {
-  border-bottom: 3px solid var(--primary);
+  border-bottom: 3px solid rgba(255,255,255,0.5);
   animation: blink 1s step-end infinite;
 }
 @keyframes blink { 50% { border-color: transparent; } }
