@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import type { Question, TestResult } from '../types'
 import { compareChars, calculateResult } from '../engine/scorer'
 import TimerBar from './TimerBar.vue'
@@ -19,8 +19,8 @@ const inputText = ref('')
 const remaining = ref(props.timeLimit)
 const startTime = Date.now()
 const now = ref(Date.now())
+const ghostRef = ref<HTMLTextAreaElement | null>(null)
 let timer: ReturnType<typeof setInterval> | null = null
-let isComposing = false   // 中文输入法组合中
 
 // ---- 计算属性 ----
 const chars = computed(() => compareChars(props.question.text, inputText.value))
@@ -41,41 +41,39 @@ function submit() {
   emit('finish', calculateResult(props.question.name, props.question.text, inputText.value, props.timeLimit, elapsedSec))
 }
 
-// ---- 全局键盘监听 ----
-function handleKeydown(e: KeyboardEvent) {
-  if (isComposing) return
-  if (e.ctrlKey || e.altKey || e.metaKey) return   // 快捷键放行
+// ---- 幽灵 textarea 输入处理 ----
+// 需要一个真实 DOM 元素承载 IME 组合输入（中文输入法依赖真实 input/textarea）
+// textarea 值仅用于检测增量，每次处理后清空
 
+function handleGhostInput() {
+  const ta = ghostRef.value
+  if (!ta || inputText.value.length >= totalCount.value) return
+
+  const raw = ta.value
+  if (!raw) return
+
+  // 逐个字符追加（兼容中文等多字节字符）
+  for (const ch of [...raw]) {
+    if (inputText.value.length >= totalCount.value) break
+    inputText.value += ch
+  }
+  ta.value = ''  // 清空，准备下一次输入
+
+  if (isComplete.value) setTimeout(submit, 150)
+}
+
+function handleGhostKeydown(e: KeyboardEvent) {
+  // Backspace: 回退一个字符
   if (e.key === 'Backspace') {
     e.preventDefault()
     inputText.value = inputText.value.slice(0, -1)
-    return
-  }
-
-  // 可见字符：字母/数字/符号（含中文等组合输入在 compositionend 处理）
-  if (e.key.length === 1) {
-    e.preventDefault()
-    if (inputText.value.length >= totalCount.value) return  // 已完成不再追加
-    inputText.value += e.key
-    // 每帧检查是否完成
-    if (isComplete.value) {
-      setTimeout(submit, 150)  // 延迟让最后一帧渲染
-    }
+    if (ghostRef.value) ghostRef.value.value = ''
   }
 }
 
-function handleCompositionStart() { isComposing = true }
-function handleCompositionEnd(e: CompositionEvent) {
-  isComposing = false
-  // 中文输入法确认后的文本
-  const composed = e.data || ''
-  if (composed) {
-    for (const ch of [...composed]) {
-      if (inputText.value.length >= totalCount.value) break
-      inputText.value += ch
-    }
-    if (isComplete.value) setTimeout(submit, 150)
-  }
+// ---- 点击页面任意位置自动聚焦幽灵框 ----
+function focusGhost() {
+  ghostRef.value?.focus()
 }
 
 onMounted(() => {
@@ -85,22 +83,20 @@ onMounted(() => {
     now.value = Date.now()
     if (remaining.value <= 0) submit()
   }, 1000)
-  window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('compositionstart', handleCompositionStart)
-  window.addEventListener('compositionend', handleCompositionEnd)
+
+  // 自动聚焦幽灵 textarea
+  nextTick(() => ghostRef.value?.focus())
 })
 
 onUnmounted(() => {
   if (timer) clearInterval(timer)
-  window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('compositionstart', handleCompositionStart)
-  window.removeEventListener('compositionend', handleCompositionEnd)
 })
 </script>
 
 <template>
-  <div class="typing-page">
-    <div class="top-bar">
+  <!-- 点击任意位置聚焦幽灵框，唤出 IME -->
+  <div class="typing-page" @click="focusGhost">
+    <div class="top-bar" @click.stop>
       <div class="top-left">
         <span class="q-icon">⌨️</span>
         <span class="q-name">{{ question.name }}</span>
@@ -113,23 +109,39 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="progress-mini">
+    <div class="progress-mini" @click.stop>
       <div class="progress-fill" :style="{ width: progress + '%' }"></div>
     </div>
 
-    <div class="text-section">
+    <!-- 幽灵 textarea — IME 必须附着于真实 DOM 元素 -->
+    <textarea
+      ref="ghostRef"
+      class="ghost-input"
+      autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
+      spellcheck="false"
+      @input="handleGhostInput"
+      @keydown="handleGhostKeydown"
+      @paste.prevent
+      @copy.prevent
+      @cut.prevent
+      @contextmenu.prevent
+      @blur="focusGhost"
+    ></textarea>
+
+    <div class="text-section" @click.stop>
       <TextDisplay :chars="chars" />
     </div>
 
-    <div class="hint-bar">
-      <span v-if="!isComplete">🖮 直接键盘录入 · 退格修改 · 打完自动交卷</span>
+    <div class="hint-bar" @click.stop>
+      <span v-if="!isComplete">🖮 点击页面任意位置开始录入 · 退格修改 · 打完自动交卷</span>
       <span v-else class="done-hint">✅ 录入完成，正在提交...</span>
     </div>
   </div>
 </template>
 
 <style>
-/* 沉浸式暗色主题 — 全局注入（scoped 不适用动态 body 背景） */
 body {
   background: #1a1a2e !important;
   color: #e0e0e0;
@@ -146,6 +158,19 @@ body {
   gap: 10px;
   background: #1a1a2e;
 }
+
+/* 幽灵输入框 — 承载 IME 但不可见 */
+.ghost-input {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  resize: none;
+}
+
 .top-bar {
   display: flex;
   justify-content: space-between;
