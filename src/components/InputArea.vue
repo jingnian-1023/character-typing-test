@@ -41,18 +41,18 @@ defineExpose({ focus })
 </template>
 
 <style scoped>
-.input-area { margin-top: 12px; }
+.input-area { display: flex; flex-direction: column; gap: 4px; }
 .typing-input {
   width: 100%;
-  padding: 14px 18px;
+  padding: 16px 18px;
   font-size: 20px;
-  font-family: "SimSun", "Microsoft YaHei", monospace;
-  letter-spacing: 3px;
+  font-family: "Courier New", "SimSun", "Microsoft YaHei", monospace;
+  letter-spacing: 2px;
   border: 2px solid var(--primary);
   border-radius: 8px;
   outline: none;
   background: white;
 }
 .typing-input:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(27,58,92,0.1); }
-.hint { font-size: 12px; color: var(--text-secondary); margin-top: 6px; text-align: center; }
+.hint { font-size: 12px; color: var(--text-secondary); text-align: center; }
 </style>

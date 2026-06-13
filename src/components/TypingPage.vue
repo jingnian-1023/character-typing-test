@@ -18,11 +18,17 @@ const emit = defineEmits<{
 const inputText = ref('')
 const remaining = ref(props.timeLimit)
 const startTime = Date.now()
+const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | null = null
 
 const chars = computed(() => compareChars(props.question.text, inputText.value))
-const correctCount = computed(() => chars.value.filter(c => c.status === 'correct').length)
-const totalCount = computed(() => props.question.charCount)
+const visibleChars = computed(() => chars.value.filter(c => c.char !== '\n'))
+const correctCount = computed(() => visibleChars.value.filter(c => c.status === 'correct').length)
+const totalCount = computed(() => visibleChars.value.length)
+const accuracy = computed(() => totalCount.value > 0 ? Math.round((correctCount.value / totalCount.value) * 100) : 0)
+const elapsed = computed(() => Math.max(1, Math.round((now.value - startTime) / 1000)))
+const cps = computed(() => Math.round((inputText.value.length / elapsed.value) * 10) / 10)   // 字符/秒
+const progress = computed(() => totalCount.value > 0 ? Math.round((correctCount.value / totalCount.value) * 100) : 0)
 
 function submit() {
   if (timer) { clearInterval(timer); timer = null }
@@ -41,6 +47,7 @@ onMounted(() => {
   remaining.value = props.timeLimit
   timer = setInterval(() => {
     remaining.value--
+    now.value = Date.now()
     if (remaining.value <= 0) submit()
   }, 1000)
 })
@@ -55,29 +62,76 @@ onUnmounted(() => {
     <div class="top-bar">
       <h2>{{ question.name }}</h2>
       <div class="stats">
-        <span class="stat">
-          ✅ <strong>{{ correctCount }}</strong> / {{ totalCount }}
-        </span>
+        <span class="stat">✅ {{ correctCount }}/{{ totalCount }}</span>
+        <span class="stat">🎯 {{ accuracy }}%</span>
+        <span class="stat">⚡ {{ cps }} 字/秒</span>
         <TimerBar :remaining="remaining" :total="timeLimit" />
       </div>
     </div>
 
-    <TextDisplay :chars="chars" />
+    <div class="progress-mini">
+      <div class="progress-fill" :style="{ width: progress + '%' }"></div>
+    </div>
 
-    <InputArea @input="(v: string) => inputText = v" />
+    <div class="text-section">
+      <TextDisplay :chars="chars" />
+    </div>
 
-    <button class="submit-btn" @click="submit">
-      📝 提交答卷
-    </button>
+    <div class="input-section">
+      <InputArea ref="inputRef" @input="(v: string) => inputText = v" />
+      <button class="submit-btn" @click="submit">📝 提交答卷</button>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.typing-page { display: flex; flex-direction: column; gap: 14px; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--card); border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+.typing-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-height: 100vh;
+  padding: 12px;
+  gap: 10px;
+}
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 20px;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+  flex-shrink: 0;
+}
 .top-bar h2 { font-size: 16px; }
 .stats { display: flex; gap: 16px; align-items: center; }
 .stat { font-size: 14px; white-space: nowrap; }
+.progress-mini {
+  height: 4px;
+  background: #e0e0e0;
+  border-radius: 2px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--success), #4CAF50);
+  border-radius: 2px;
+  transition: width 0.2s ease;
+}
+.text-section {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+.input-section {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .submit-btn {
   align-self: flex-end;
   padding: 10px 32px;
@@ -87,7 +141,6 @@ onUnmounted(() => {
   border: none;
   border-radius: 8px;
   cursor: pointer;
-  transition: background 0.2s;
 }
 .submit-btn:hover { background: var(--primary-light); }
 </style>
