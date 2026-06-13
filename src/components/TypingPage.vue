@@ -21,6 +21,8 @@ const startTime = Date.now()
 const now = ref(Date.now())
 const ghostRef = ref<HTMLTextAreaElement | null>(null)
 let timer: ReturnType<typeof setInterval> | null = null
+let isComposing = false
+let lastGhostValue = ''   // 记录已处理的 textarea 值，用于增量去重
 
 // ---- 计算属性 ----
 const chars = computed(() => compareChars(props.question.text, inputText.value))
@@ -45,29 +47,58 @@ function submit() {
 // 需要一个真实 DOM 元素承载 IME 组合输入（中文输入法依赖真实 input/textarea）
 // textarea 值仅用于检测增量，每次处理后清空
 
+function handleGhostCompositionStart() {
+  isComposing = true
+}
+
+function handleGhostCompositionEnd(e: CompositionEvent) {
+  isComposing = false
+  // IME 最终确认的文字一次性追加
+  const composed = e.data || ''
+  if (composed) {
+    for (const ch of [...composed]) {
+      if (inputText.value.length >= totalCount.value) break
+      inputText.value += ch
+    }
+    if (ghostRef.value) ghostRef.value.value = ''
+    lastGhostValue = ''
+  }
+  if (isComplete.value) setTimeout(submit, 150)
+}
+
 function handleGhostInput() {
+  // 中文组合中 → 全部忽略（等 compositionend 一次性处理）
+  if (isComposing) return
+
   const ta = ghostRef.value
   if (!ta || inputText.value.length >= totalCount.value) return
 
   const raw = ta.value
   if (!raw) return
 
-  // 逐个字符追加（兼容中文等多字节字符）
-  for (const ch of [...raw]) {
+  // 只取增量（本轮新输入的字符，去重）
+  const delta = raw.slice(lastGhostValue.length)
+  lastGhostValue = raw
+
+  for (const ch of [...delta]) {
     if (inputText.value.length >= totalCount.value) break
     inputText.value += ch
   }
-  ta.value = ''  // 清空，准备下一次输入
 
   if (isComplete.value) setTimeout(submit, 150)
 }
 
 function handleGhostKeydown(e: KeyboardEvent) {
-  // Backspace: 回退一个字符
+  if (isComposing) return       // 中文组合中放行
+  if (e.ctrlKey || e.altKey || e.metaKey) return
+
   if (e.key === 'Backspace') {
     e.preventDefault()
     inputText.value = inputText.value.slice(0, -1)
-    if (ghostRef.value) ghostRef.value.value = ''
+    if (ghostRef.value) {
+      ghostRef.value.value = ''
+      lastGhostValue = ''
+    }
   }
 }
 
@@ -123,6 +154,8 @@ onUnmounted(() => {
       spellcheck="false"
       @input="handleGhostInput"
       @keydown="handleGhostKeydown"
+      @compositionstart="handleGhostCompositionStart"
+      @compositionend="handleGhostCompositionEnd"
       @paste.prevent
       @copy.prevent
       @cut.prevent
