@@ -55,7 +55,7 @@ function handleKeydown(e: KeyboardEvent) {
   // 可见字符：字母/数字/符号（含中文等组合输入在 compositionend 处理）
   if (e.key.length === 1) {
     e.preventDefault()
-    if (visibleChars.value.length >= totalCount.value) return  // 已完成不再追加
+    if (inputText.value.length >= totalCount.value) return  // 已完成不再追加
     inputText.value += e.key
     // 每帧检查是否完成
     if (isComplete.value) {
@@ -71,7 +71,7 @@ function handleCompositionEnd(e: CompositionEvent) {
   const composed = e.data || ''
   if (composed) {
     for (const ch of [...composed]) {
-      if (visibleChars.value.length >= totalCount.value) break
+      if (inputText.value.length >= totalCount.value) break
       inputText.value += ch
     }
     if (isComplete.value) setTimeout(submit, 150)
