@@ -2,82 +2,140 @@
 import { computed } from 'vue'
 import type { CharState } from '../types'
 
-interface LineChar extends CharState {
-  globalIndex: number
-}
+interface LineChar extends CharState { globalIndex: number }
 
 const props = defineProps<{
   chars: CharState[]
 }>()
 
-/** 将 chars 按 '\n' 切分为行，每行不含换行符，并附加全局可见索引 */
-const lines = computed(() => {
-  const result: { chars: LineChar[] }[] = []
-  let currentLine: LineChar[] = []
+/** 按 \n 切分段，每段含原文行 + 用户输入行 */
+interface Segment {
+  type: string
+  hasError: boolean
+  isDone: boolean
+  targetChars: LineChar[]
+  inputChars: LineChar[]
+}
+
+const segments = computed<Segment[]>(() => {
+  const result: Segment[] = []
+  let current: LineChar[] = []
   let globalIdx = 0
   for (const c of props.chars) {
     if (c.char === '\n') {
-      result.push({ chars: currentLine })
-      currentLine = []
+      result.push(buildSegment(current, globalIdx))
+      current = []
     } else {
-      currentLine.push({ ...c, globalIndex: globalIdx })
+      current.push({ ...c, globalIndex: globalIdx })
       globalIdx++
     }
   }
-  if (currentLine.length > 0) {
-    result.push({ chars: currentLine })
-  }
+  if (current.length > 0) result.push(buildSegment(current, globalIdx))
   return result
 })
 
-/** 全局 cursor 位置（首个 pending 字符的索引，跳过换行符） */
-const cursorGlobalIndex = computed(() => {
-  let visibleIdx = 0
-  for (let i = 0; i < props.chars.length; i++) {
-    if (props.chars[i].char === '\n') continue
-    if (props.chars[i].status === 'pending') return visibleIdx
-    visibleIdx++
+function buildSegment(chars: LineChar[], startIdx: number): Segment {
+  const segType = chars[0]?.segmentType || 'text'
+  const hasError = segType === 'number' && chars.some(c => c.rawStatus === 'wrong')
+  const allDone = chars.every(c => c.rawStatus !== 'pending')
+  return {
+    type: segType,
+    hasError,
+    isDone: allDone,
+    targetChars: chars,
+    inputChars: chars.map(c => ({
+      ...c,
+      status: c.rawStatus,
+      char: c.input || (c.rawStatus === 'pending' ? '' : c.char),
+    })),
   }
-  return visibleIdx
+}
+
+/** 全局光标位置 */
+const cursorGlobalIndex = computed(() => {
+  let vi = 0
+  for (const c of props.chars) {
+    if (c.char === '\n') continue
+    if (c.rawStatus === 'pending') return vi
+    vi++
+  }
+  return vi
 })
 </script>
 
 <template>
   <div class="text-display">
     <div
-      v-for="(line, li) in lines"
-      :key="li"
-      class="text-line"
+      v-for="(seg, si) in segments"
+      :key="si"
+      class="segment"
+      :class="{ 'seg-error': seg.hasError, 'seg-done': seg.isDone }"
     >
-      <span
-        v-for="(c, j) in line.chars"
-        :key="j"
-        class="char"
-        :class="[c.status, { cursor: c.globalIndex === cursorGlobalIndex }]"
-      >{{ c.char }}</span>
+      <!-- 原文行 -->
+      <div class="target-row">
+        <span
+          v-for="(c, j) in seg.targetChars"
+          :key="j"
+          class="char"
+          :class="[c.rawStatus, { cursor: c.globalIndex === cursorGlobalIndex }]"
+        >{{ c.char }}</span>
+      </div>
+      <!-- 用户输入行 -->
+      <div class="input-row">
+        <span
+          v-for="(c, j) in seg.inputChars"
+          :key="j"
+          class="input-char"
+          :class="c.rawStatus"
+        >{{ c.char || ' ' }}</span>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .text-display {
-  background: transparent;
-  padding: 12px 0;
-  font-size: 30px;
+  font-size: 28px;
   font-family: "Courier New", "SimSun", "Microsoft YaHei", monospace;
-  line-height: 2.0;
-  letter-spacing: 3px;
+  line-height: 1.6;
+  letter-spacing: 2px;
+  padding: 8px 0;
   min-height: 200px;
   height: 100%;
 }
-.text-line { min-height: 2em; }
-.char { transition: color 0.08s; }
-.char.correct { color: #e8e8e8; }
-.char.wrong { color: #ff4444; text-decoration: underline; text-underline-offset: 5px; }
+.segment {
+  padding: 4px 0;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.segment.seg-error {
+  background: rgba(255, 68, 68, 0.06);
+  outline: 1px solid rgba(255, 68, 68, 0.2);
+  outline-offset: 2px;
+}
+.segment.seg-done {
+  opacity: 0.5;
+}
+.target-row {
+  min-height: 1.4em;
+  margin-bottom: 2px;
+}
+.input-row {
+  min-height: 1.4em;
+}
+.char {
+  transition: color 0.08s;
+}
+.char.correct { color: #666; }
+.char.wrong { color: #ff4444; }
 .char.pending { color: #555; }
 .char.cursor {
   border-bottom: 3px solid rgba(255,255,255,0.5);
   animation: blink 1s step-end infinite;
 }
+.input-char { transition: color 0.08s; }
+.input-char.correct { color: #aaa; }
+.input-char.wrong { color: #ff4444; text-decoration: underline; text-underline-offset: 4px; }
+.input-char.pending { color: transparent; }
 @keyframes blink { 50% { border-color: transparent; } }
 </style>

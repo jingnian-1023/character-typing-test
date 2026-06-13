@@ -4,6 +4,7 @@
     "name": "银行基础录入测试",
     "category": "mixed",
     "text": "张三\n6222021234567890123\n北京市朝阳区建国路88号世贸大厦\n13800138000\n6228480012345678901\n010-88886666\n2025-09-15\n110101199001011234\n李四\nCNY123456789",
+    "segments": ["text","number","text","number","number","number","number","number","text","number"],
     "charCount": 129
   },
   {
@@ -11,6 +12,7 @@
     "name": "对公业务录入测试",
     "category": "mixed",
     "text": "北京世纪恒通科技有限公司\n6222029876543210987\n上海市浦东新区陆家嘴金融中心18层\n13912345678\n110108198512121234\n0755-66668888\n2025-12-31\n张三丰\nUSD987654321\n深圳前海微众银行股份有限公司",
+    "segments": ["text","number","text","number","number","number","number","text","number","text"],
     "charCount": 145
   },
   {
@@ -18,6 +20,7 @@
     "name": "综合技能考核",
     "category": "mixed",
     "text": "中国工商银行股份有限公司北京分行\n6222021111222233334\n广东省广州市天河区珠江新城花城大道66号\n15600001111\n440106199505052345\n020-33335555\n2026-01-01\n王小明\nCNY998877665544\n哈尔滨市南岗区学府路74号",
+    "segments": ["text","number","text","number","number","number","number","text","number","text"],
     "charCount": 160
   }
 ]

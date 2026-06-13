@@ -25,7 +25,7 @@ let isComposing = false
 let lastGhostValue = ''   // 记录已处理的 textarea 值，用于增量去重
 
 // ---- 计算属性 ----
-const chars = computed(() => compareChars(props.question.text, inputText.value))
+const chars = computed(() => compareChars(props.question.text, inputText.value, props.question.segments))
 const visibleChars = computed(() => chars.value.filter(c => c.char !== '\n'))
 const correctCount = computed(() => visibleChars.value.filter(c => c.status === 'correct').length)
 const wrongCount = computed(() => visibleChars.value.filter(c => c.status === 'wrong').length)
@@ -40,7 +40,7 @@ const isComplete = computed(() => correctCount.value + wrongCount.value >= total
 function submit() {
   if (timer) { clearInterval(timer); timer = null }
   const elapsedSec = Math.round((Date.now() - startTime) / 1000)
-  emit('finish', calculateResult(props.question.name, props.question.text, inputText.value, props.timeLimit, elapsedSec))
+  emit('finish', calculateResult(props.question.name, props.question.text, inputText.value, props.timeLimit, elapsedSec, props.question.segments))
 }
 
 // ---- 幽灵 textarea 输入处理 ----
